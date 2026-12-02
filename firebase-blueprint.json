@@ -86,6 +86,9 @@
         },
         "periodeBulan": {
           "type": "string"
+        },
+        "updatedAt": {
+          "type": "string"
         }
       },
       "required": ["bidang", "namaIndikator", "satuan", "target", "realisasi", "bobot", "periodeBulan"]

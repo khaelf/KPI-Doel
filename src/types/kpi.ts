@@ -37,6 +37,7 @@ export interface KpiIndicator {
   realisasi: number;
   bobot?: number; // optional, deprecated
   periodeBulan: string; // YYYY-MM
+  updatedAt?: string;
 }
 
 export type AgendaStatus = 'Mendatang' | 'Berlangsung' | 'Selesai' | 'Dibatalkan';

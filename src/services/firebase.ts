@@ -213,7 +213,9 @@ export const firebaseDataService = {
   },
 
   // --- Realtime KPI Indicators Listener ---
-  subscribeKpiIndicators(callback: (indicators: KpiIndicator[]) => void) {
+  subscribeKpiIndicators(
+    callback: (indicators: KpiIndicator[], meta: { fromCache: boolean }) => void
+  ) {
     return onSnapshot(
       collection(db, KPI_INDICATORS_COL),
       (snapshot) => {
@@ -221,7 +223,7 @@ export const firebaseDataService = {
         snapshot.forEach((docSnap) => {
           items.push({ id: docSnap.id, ...docSnap.data() } as KpiIndicator);
         });
-        callback(items);
+        callback(items, { fromCache: snapshot.metadata.fromCache });
       },
       (error) => {
         handleFirestoreError(error, OperationType.LIST, KPI_INDICATORS_COL);

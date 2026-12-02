@@ -12,6 +12,58 @@ const DELETED_KPI_KEY = 'parabek_kpi_deleted_indicators_v1';
 // Verify firestore connection on load
 testFirestoreConnection();
 
+function buildDeterministicKpiId(
+  bidang: Department,
+  month: string,
+  namaIndikator: string
+): string {
+  const slug =
+    namaIndikator
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '') || 'item';
+  return `ind-${bidang.toLowerCase()}-${month}-${slug}`;
+}
+
+function normalizeAndDedupeKpiList(list: KpiIndicator[]): {
+  cleaned: KpiIndicator[];
+  duplicateIds: string[];
+} {
+  const seenMap = new Map<string, KpiIndicator>();
+  const duplicateIds: string[] = [];
+
+  list.forEach((ind) => {
+    if (!ind || !ind.bidang || !ind.namaIndikator || !ind.periodeBulan) return;
+
+    const nameClean = ind.namaIndikator.trim();
+    const uniqueKey = `${ind.bidang.toLowerCase()}:${nameClean.toLowerCase()}:${ind.periodeBulan}`;
+    const normalized: KpiIndicator = {
+      ...ind,
+      namaIndikator: nameClean,
+    };
+
+    if (seenMap.has(uniqueKey)) {
+      const existing = seenMap.get(uniqueKey)!;
+      const existingTime = existing.updatedAt ? Date.parse(existing.updatedAt) || 0 : 0;
+      const incomingTime = normalized.updatedAt ? Date.parse(normalized.updatedAt) || 0 : 0;
+      if (incomingTime > existingTime) {
+        duplicateIds.push(existing.id);
+        seenMap.set(uniqueKey, normalized);
+      } else {
+        duplicateIds.push(normalized.id);
+      }
+    } else {
+      seenMap.set(uniqueKey, normalized);
+    }
+  });
+
+  return {
+    cleaned: Array.from(seenMap.values()),
+    duplicateIds,
+  };
+}
+
 export const storageService = {
   getDeletedKpiKeys(): string[] {
     try {
@@ -36,28 +88,7 @@ export const storageService = {
   },
 
   filterActiveKpiIndicators(indicators: KpiIndicator[]): KpiIndicator[] {
-    const standardHumasKeys = [
-      'humas:dokumentasi kegiatan',
-      'humas:desain grafis',
-      'humas:pembuatan konten medsos',
-      'humas:publikasi berita',
-    ];
-    standardHumasKeys.forEach((k) => this.removeDeletedKpiKey(k));
-
-    const deletedKeys = this.getDeletedKpiKeys();
-    if (!deletedKeys || deletedKeys.length === 0) return indicators;
-
-    const active: KpiIndicator[] = [];
-    indicators.forEach((ind) => {
-      const key = `${ind.bidang.toLowerCase()}:${ind.namaIndikator.trim().toLowerCase()}`;
-      if (deletedKeys.includes(key) && !standardHumasKeys.includes(key)) {
-        // Automatically purge any remaining or newly received document for deleted key from Firestore
-        firebaseDataService.deleteKpiIndicator(ind.id);
-      } else {
-        active.push(ind);
-      }
-    });
-    return active;
+    return normalizeAndDedupeKpiList(indicators).cleaned;
   },
 
   getWorkEntries(): WorkEntry[] {
@@ -122,83 +153,77 @@ export const storageService = {
     return true;
   },
 
+  getCachedKpiIndicators(): KpiIndicator[] {
+    try {
+      const data = localStorage.getItem(KPI_INDICATORS_KEY);
+      if (!data) {
+        return INITIAL_KPI_INDICATORS;
+      }
+      const parsed: KpiIndicator[] = JSON.parse(data);
+      return normalizeAndDedupeKpiList(parsed).cleaned;
+    } catch (e) {
+      console.error('Error loading cached KPI indicators from localStorage:', e);
+      return INITIAL_KPI_INDICATORS;
+    }
+  },
+
   getKpiIndicators(): KpiIndicator[] {
     try {
       const data = localStorage.getItem(KPI_INDICATORS_KEY);
-      let list: KpiIndicator[];
       if (!data) {
-        list = INITIAL_KPI_INDICATORS;
-        this.saveKpiIndicators(list);
-        INITIAL_KPI_INDICATORS.forEach((ind) => firebaseDataService.saveKpiIndicator(ind));
-        return list;
-      } else {
-        list = JSON.parse(data);
+        return INITIAL_KPI_INDICATORS;
       }
-
-      const deletedKeys = this.getDeletedKpiKeys();
-      let modified = false;
-
-      const sanitized: KpiIndicator[] = [];
-      const seenMap = new Map<string, KpiIndicator>();
-
-      list.forEach((ind) => {
-        if (!ind || !ind.bidang || !ind.namaIndikator || !ind.periodeBulan) return;
-
-        const nameClean = ind.namaIndikator.trim();
-        const keyDeleted = `${ind.bidang.toLowerCase()}:${nameClean.toLowerCase()}`;
-        if (deletedKeys.includes(keyDeleted)) {
-          modified = true;
-          firebaseDataService.deleteKpiIndicator(ind.id);
-          return;
-        }
-
-        let currentName = nameClean;
-        let currentSatuan = ind.satuan;
-        if (ind.bidang === 'Humas' && currentName.toLowerCase() === 'pembuatan konten media sosial') {
-          currentName = 'Pembuatan Konten Medsos';
-          modified = true;
-        }
-        if (
-          ind.bidang === 'Umum' &&
-          (currentName.toLowerCase() === 'pelayanan & administrasi umum' ||
-            currentName.toLowerCase() === 'pelayanan dan administrasi umum')
-        ) {
-          currentName = 'Insidentil';
-          modified = true;
-        }
-
-        const uniqueKey = `${ind.bidang.toLowerCase()}:${currentName.toLowerCase()}:${ind.periodeBulan}`;
-
-        if (seenMap.has(uniqueKey)) {
-          modified = true;
-          const existing = seenMap.get(uniqueKey)!;
-          if (ind.target > existing.target) {
-            existing.target = ind.target;
-          }
-          if (ind.realisasi > existing.realisasi) {
-            existing.realisasi = ind.realisasi;
-          }
-          firebaseDataService.deleteKpiIndicator(ind.id);
-        } else {
-          const cleanedInd: KpiIndicator = {
-            ...ind,
-            namaIndikator: currentName,
-            satuan: currentSatuan,
-          };
-          seenMap.set(uniqueKey, cleanedInd);
-          sanitized.push(cleanedInd);
-        }
-      });
-
-      if (modified) {
-        this.saveKpiIndicators(sanitized);
+      const list: KpiIndicator[] = JSON.parse(data);
+      const { cleaned } = normalizeAndDedupeKpiList(list);
+      if (cleaned.length !== list.length) {
+        this.saveKpiIndicators(cleaned);
       }
-
-      return sanitized;
+      return cleaned;
     } catch (e) {
       console.error('Error loading KPI indicators from localStorage:', e);
       return INITIAL_KPI_INDICATORS;
     }
+  },
+
+  syncKpiIndicatorsFromFirestore(
+    fsIndicators: KpiIndicator[],
+    cleanupDuplicates = false
+  ): KpiIndicator[] {
+    const { cleaned, duplicateIds } = normalizeAndDedupeKpiList(fsIndicators);
+    this.saveKpiIndicators(cleaned);
+    if (cleanupDuplicates && duplicateIds.length > 0) {
+      duplicateIds.forEach((dupId) => firebaseDataService.deleteKpiIndicator(dupId));
+    }
+    return cleaned;
+  },
+
+  seedInitialKpiIndicators(month: string, allWorkEntries?: WorkEntry[]): KpiIndicator[] {
+    const entries = allWorkEntries || this.getWorkEntries();
+    const nowIso = new Date().toISOString();
+    const seeded: KpiIndicator[] = INITIAL_KPI_INDICATORS.map((ind) => {
+      const targetMonth = month || ind.periodeBulan;
+      const indName = ind.namaIndikator.trim().toLowerCase();
+      const completedCount = entries.filter((e) => {
+        const isDeptMatch = e.bidang === ind.bidang;
+        const isKpiMatch =
+          (e.indikatorKpi && e.indikatorKpi.trim().toLowerCase() === indName) ||
+          (e.namaPekerjaan && e.namaPekerjaan.toLowerCase().includes(indName));
+        return isDeptMatch && isKpiMatch && e.status === 'Selesai' && isWorkEntryInMonth(e, targetMonth);
+      }).length;
+      return {
+        ...ind,
+        id:
+          targetMonth === ind.periodeBulan
+            ? ind.id
+            : buildDeterministicKpiId(ind.bidang, targetMonth, ind.namaIndikator),
+        periodeBulan: targetMonth,
+        realisasi: completedCount,
+        updatedAt: nowIso,
+      };
+    });
+    this.saveKpiIndicators(seeded);
+    seeded.forEach((ind) => firebaseDataService.saveKpiIndicator(ind));
+    return seeded;
   },
 
   saveKpiIndicators(indicators: KpiIndicator[]): void {
@@ -216,12 +241,18 @@ export const storageService = {
 
     const indicators = this.getKpiIndicators();
     const existingInMonth = indicators.find(
-      (i) => i.bidang === indicator.bidang && i.namaIndikator.trim().toLowerCase() === nameClean.toLowerCase() && i.periodeBulan === indicator.periodeBulan
+      (i) =>
+        i.bidang === indicator.bidang &&
+        i.namaIndikator.trim().toLowerCase() === nameClean.toLowerCase() &&
+        i.periodeBulan === indicator.periodeBulan
     );
+    const nowIso = new Date().toISOString();
 
     if (existingInMonth) {
       existingInMonth.target = indicator.target;
       existingInMonth.satuan = indicator.satuan;
+      existingInMonth.realisasi = indicator.realisasi;
+      existingInMonth.updatedAt = nowIso;
       this.saveKpiIndicators(indicators);
       firebaseDataService.updateKpiIndicator(existingInMonth.id, existingInMonth);
       return existingInMonth;
@@ -231,6 +262,7 @@ export const storageService = {
       ...indicator,
       namaIndikator: nameClean,
       id: `ind-${indicator.bidang.toLowerCase()}-${indicator.periodeBulan}-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      updatedAt: nowIso,
     };
 
     indicators.push(newInd);
@@ -242,27 +274,68 @@ export const storageService = {
   updateKpiIndicator(id: string, updated: Partial<KpiIndicator>): KpiIndicator | null {
     const indicators = this.getKpiIndicators();
     const index = indicators.findIndex((item) => item.id === id);
-    if (index === -1) return null;
+    const nowIso = new Date().toISOString();
+
+    if (index === -1) {
+      if (
+        updated.bidang &&
+        updated.namaIndikator &&
+        updated.satuan !== undefined &&
+        updated.target !== undefined &&
+        updated.realisasi !== undefined &&
+        updated.periodeBulan
+      ) {
+        const created: KpiIndicator = {
+          id,
+          bidang: updated.bidang,
+          namaIndikator: updated.namaIndikator.trim(),
+          satuan: updated.satuan,
+          target: updated.target,
+          realisasi: updated.realisasi,
+          periodeBulan: updated.periodeBulan,
+          updatedAt: nowIso,
+        };
+        indicators.push(created);
+        this.saveKpiIndicators(indicators);
+        firebaseDataService.saveKpiIndicator(created);
+        return created;
+      }
+      return null;
+    }
 
     const targetInd = indicators[index];
     const oldName = targetInd.namaIndikator.trim().toLowerCase();
-    const bidang = targetInd.bidang;
+    const oldBidang = targetInd.bidang;
 
-    if (updated.namaIndikator !== undefined || updated.satuan !== undefined) {
-      const newNameClean = updated.namaIndikator !== undefined ? updated.namaIndikator.trim() : undefined;
+    if (
+      (updated.namaIndikator !== undefined || updated.satuan !== undefined) &&
+      (!updated.bidang || updated.bidang === oldBidang)
+    ) {
+      const newNameClean =
+        updated.namaIndikator !== undefined ? updated.namaIndikator.trim() : undefined;
       indicators.forEach((ind) => {
-        if (ind.bidang === bidang && ind.namaIndikator.trim().toLowerCase() === oldName) {
+        if (
+          ind.id !== id &&
+          ind.bidang === oldBidang &&
+          ind.namaIndikator.trim().toLowerCase() === oldName
+        ) {
           if (newNameClean !== undefined) ind.namaIndikator = newNameClean;
           if (updated.satuan !== undefined) ind.satuan = updated.satuan;
+          ind.updatedAt = nowIso;
           firebaseDataService.updateKpiIndicator(ind.id, {
             namaIndikator: ind.namaIndikator,
             satuan: ind.satuan,
+            updatedAt: nowIso,
           });
         }
       });
     }
 
-    indicators[index] = { ...indicators[index], ...updated };
+    indicators[index] = {
+      ...indicators[index],
+      ...updated,
+      updatedAt: nowIso,
+    };
     if (updated.namaIndikator !== undefined) {
       indicators[index].namaIndikator = updated.namaIndikator.trim();
     }
@@ -275,13 +348,13 @@ export const storageService = {
   deleteKpiIndicator(id: string): boolean {
     const indicators = this.getKpiIndicators();
     const targetInd = indicators.find((item) => item.id === id);
-    if (!targetInd) return false;
+    if (!targetInd) {
+      firebaseDataService.deleteKpiIndicator(id);
+      return false;
+    }
 
     const nameToDelete = targetInd.namaIndikator.trim().toLowerCase();
     const bidangToDelete = targetInd.bidang;
-    const keyToDelete = `${bidangToDelete.toLowerCase()}:${nameToDelete}`;
-
-    this.addDeletedKpiKey(keyToDelete);
 
     const toDelete = indicators.filter(
       (ind) => ind.bidang === bidangToDelete && ind.namaIndikator.trim().toLowerCase() === nameToDelete
@@ -295,126 +368,91 @@ export const storageService = {
     return true;
   },
 
-  ensureKpiIndicatorsForMonth(month: string, allWorkEntries?: WorkEntry[]): KpiIndicator[] {
-    if (!month) return this.getKpiIndicators();
+  ensureKpiIndicatorsForMonth(
+    month: string,
+    allWorkEntries?: WorkEntry[],
+    sourceIndicators?: KpiIndicator[]
+  ): KpiIndicator[] {
+    if (!month) return sourceIndicators || this.getKpiIndicators();
 
-    const standardHumasKeys = [
-      'humas:dokumentasi kegiatan',
-      'humas:desain grafis',
-      'humas:pembuatan konten medsos',
-      'humas:publikasi berita',
-    ];
-    standardHumasKeys.forEach((k) => this.removeDeletedKpiKey(k));
+    const indicators = sourceIndicators ? [...sourceIndicators] : [...this.getKpiIndicators()];
 
-    const indicators = this.getKpiIndicators();
+    // If this month already has indicators synced, keep them as-is without overwriting or resurrecting defaults
+    if (indicators.some((i) => i.periodeBulan === month)) {
+      return indicators;
+    }
+
     const entries = allWorkEntries || this.getWorkEntries();
-    const deletedKeys = this.getDeletedKpiKeys();
+    const nowIso = new Date().toISOString();
 
-    const masterMap = new Map<string, { bidang: Department; namaIndikator: string; satuan: string; defaultTarget: number }>();
+    // Build template from the latest existing month in Firestore/storage, or fallback to INITIAL_KPI_INDICATORS if completely empty
+    let templateList: Array<{
+      bidang: Department;
+      namaIndikator: string;
+      satuan: string;
+      target: number;
+    }> = [];
 
-    // Always seed the 4 standard Humas indicators
-    const defaultHumas: Array<{ namaIndikator: string; satuan: string; defaultTarget: number }> = [
-      { namaIndikator: 'Dokumentasi Kegiatan', satuan: 'Kegiatan', defaultTarget: 10 },
-      { namaIndikator: 'Desain Grafis', satuan: 'Desain', defaultTarget: 15 },
-      { namaIndikator: 'Pembuatan Konten Medsos', satuan: 'Konten', defaultTarget: 15 },
-      { namaIndikator: 'Publikasi Berita', satuan: 'Berita', defaultTarget: 10 },
-    ];
-    defaultHumas.forEach((dh) => {
-      const key = `humas:${dh.namaIndikator.toLowerCase()}`;
-      masterMap.set(key, {
-        bidang: 'Humas',
-        namaIndikator: dh.namaIndikator,
-        satuan: dh.satuan,
-        defaultTarget: dh.defaultTarget,
+    if (indicators.length > 0) {
+      const months = Array.from(new Set(indicators.map((i) => i.periodeBulan))).sort().reverse();
+      const latestMonth = months[0];
+      const latestIndicators = indicators.filter((i) => i.periodeBulan === latestMonth);
+      const seen = new Set<string>();
+      latestIndicators.forEach((ind) => {
+        const key = `${ind.bidang.toLowerCase()}:${ind.namaIndikator.trim().toLowerCase()}`;
+        if (!seen.has(key)) {
+          seen.add(key);
+          templateList.push({
+            bidang: ind.bidang,
+            namaIndikator: ind.namaIndikator.trim(),
+            satuan: ind.satuan,
+            target: ind.target,
+          });
+        }
       });
-    });
+    } else {
+      templateList = INITIAL_KPI_INDICATORS.map((ind) => ({
+        bidang: ind.bidang,
+        namaIndikator: ind.namaIndikator.trim(),
+        satuan: ind.satuan,
+        target: ind.target,
+      }));
+    }
 
-    INITIAL_KPI_INDICATORS.forEach((ind) => {
-      const nameClean = ind.namaIndikator.trim();
-      const key = `${ind.bidang.toLowerCase()}:${nameClean.toLowerCase()}`;
-      if (!deletedKeys.includes(key)) {
-        masterMap.set(key, {
-          bidang: ind.bidang,
-          namaIndikator: nameClean,
-          satuan: ind.satuan,
-          defaultTarget: ind.target,
-        });
-      }
-    });
-
-    indicators.forEach((ind) => {
-      const nameClean = ind.namaIndikator.trim();
-      const key = `${ind.bidang.toLowerCase()}:${nameClean.toLowerCase()}`;
-      if (!deletedKeys.includes(key) && !masterMap.has(key)) {
-        masterMap.set(key, {
-          bidang: ind.bidang,
-          namaIndikator: nameClean,
-          satuan: ind.satuan,
-          defaultTarget: ind.target || 10,
-        });
-      }
-    });
-
-    let changed = false;
-    const currentMonthIndicators = indicators.filter((i) => i.periodeBulan === month);
-
-    masterMap.forEach((master) => {
-      const existing = currentMonthIndicators.find(
-        (i) => i.bidang === master.bidang && i.namaIndikator.trim().toLowerCase() === master.namaIndikator.trim().toLowerCase()
-      );
-
+    const createdForMonth: KpiIndicator[] = [];
+    templateList.forEach((tpl) => {
+      const indName = tpl.namaIndikator.toLowerCase();
       const completedCount = entries.filter((e) => {
-        const isDeptMatch = e.bidang === master.bidang;
-        const indName = master.namaIndikator.trim().toLowerCase();
+        const isDeptMatch = e.bidang === tpl.bidang;
         const isKpiMatch =
           (e.indikatorKpi && e.indikatorKpi.trim().toLowerCase() === indName) ||
           (e.namaPekerjaan && e.namaPekerjaan.toLowerCase().includes(indName));
-        const isDone = e.status === 'Selesai';
-        return isDeptMatch && isKpiMatch && isDone && isWorkEntryInMonth(e, month);
+        return isDeptMatch && isKpiMatch && e.status === 'Selesai' && isWorkEntryInMonth(e, month);
       }).length;
 
-      if (!existing) {
-        const anyOtherMonthInd = indicators.find(
-          (i) => i.bidang === master.bidang && i.namaIndikator.trim().toLowerCase() === master.namaIndikator.trim().toLowerCase()
-        );
-        const targetToUse = anyOtherMonthInd ? anyOtherMonthInd.target : master.defaultTarget;
-
+      const detId = buildDeterministicKpiId(tpl.bidang, month, tpl.namaIndikator);
+      if (!indicators.some((i) => i.id === detId)) {
         const newInd: KpiIndicator = {
-          id: `ind-${master.bidang.toLowerCase()}-${month}-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
-          bidang: master.bidang,
-          namaIndikator: master.namaIndikator,
-          satuan: master.satuan,
-          target: targetToUse,
+          id: detId,
+          bidang: tpl.bidang,
+          namaIndikator: tpl.namaIndikator,
+          satuan: tpl.satuan,
+          target: tpl.target,
           realisasi: completedCount,
           periodeBulan: month,
+          updatedAt: nowIso,
         };
         indicators.push(newInd);
-        changed = true;
-        firebaseDataService.saveKpiIndicator(newInd);
-      } else {
-        let indChanged = false;
-        if (existing.satuan !== master.satuan) {
-          existing.satuan = master.satuan;
-          indChanged = true;
-        }
-        if (existing.realisasi !== completedCount) {
-          existing.realisasi = completedCount;
-          indChanged = true;
-        }
-        if (indChanged) {
-          changed = true;
-          firebaseDataService.updateKpiIndicator(existing.id, {
-            satuan: existing.satuan,
-            realisasi: existing.realisasi,
-          });
-        }
+        createdForMonth.push(newInd);
       }
     });
 
-    if (changed) {
+    if (createdForMonth.length > 0) {
       this.saveKpiIndicators(indicators);
+      createdForMonth.forEach((ind) => firebaseDataService.saveKpiIndicator(ind));
     }
-    return this.getKpiIndicators();
+
+    return indicators;
   },
 
   recalculateKpiRealisasi(allWorkEntries?: WorkEntry[]): KpiIndicator[] {

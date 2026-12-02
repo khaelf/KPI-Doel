@@ -34,6 +34,13 @@ export default function App() {
   const [calendarNotes, setCalendarNotes] = useState<CalendarNote[]>([]);
   const [checklistItems, setChecklistItems] = useState<ChecklistItem[]>([]);
 
+  const selectedMonthRef = React.useRef(selectedMonth);
+  selectedMonthRef.current = selectedMonth;
+  const workEntriesRef = React.useRef(workEntries);
+  workEntriesRef.current = workEntries;
+  const isKpiSyncedRef = React.useRef(false);
+  const seenKpiMonthsRef = React.useRef<Set<string>>(new Set());
+
   // Modal States
   const [isWorkModalOpen, setIsWorkModalOpen] = useState(false);
   const [editingWorkEntry, setEditingWorkEntry] = useState<WorkEntry | null>(null);
@@ -176,7 +183,7 @@ export default function App() {
   useEffect(() => {
     // Initial local cache load
     const initialEntries = storageService.getWorkEntries();
-    const initialIndicators = storageService.getKpiIndicators();
+    const initialIndicators = storageService.getCachedKpiIndicators();
     const initialAgendas = storageService.getAgendaItems();
     const initialNotes = storageService.getCalendarNotes();
     const initialChecklists = storageService.getChecklistItems();
@@ -206,20 +213,57 @@ export default function App() {
     });
 
     let isInitialKpiSync = true;
-    const unsubscribeKpi = firebaseDataService.subscribeKpiIndicators((fsIndicators) => {
-      if (fsIndicators && fsIndicators.length > 0) {
-        const activeIndicators = storageService.filterActiveKpiIndicators(fsIndicators);
-        storageService.saveKpiIndicators(activeIndicators);
-      } else if (isInitialKpiSync) {
-        const localIndicators = storageService.getKpiIndicators();
-        if (localIndicators.length > 0) {
-          localIndicators.forEach((ind) => firebaseDataService.saveKpiIndicator(ind));
-        }
+    const unsubscribeKpi = firebaseDataService.subscribeKpiIndicators((fsIndicators, meta) => {
+      if (meta.fromCache && (!fsIndicators || fsIndicators.length === 0)) {
+        return;
       }
-      const activeMonth = selectedMonth || getCurrentMonthString();
-      const syncedIndicators = storageService.ensureKpiIndicatorsForMonth(activeMonth);
-      setKpiIndicators(syncedIndicators);
-      isInitialKpiSync = false;
+
+      if (!meta.fromCache) {
+        isKpiSyncedRef.current = true;
+      }
+
+      const activeMonth = selectedMonthRef.current || getCurrentMonthString();
+
+      if (fsIndicators && fsIndicators.length > 0) {
+        const deduped = storageService.syncKpiIndicatorsFromFirestore(
+          fsIndicators,
+          !meta.fromCache
+        );
+        deduped.forEach((ind) => {
+          if (ind.periodeBulan) {
+            seenKpiMonthsRef.current.add(ind.periodeBulan);
+          }
+        });
+
+        if (
+          !meta.fromCache &&
+          !deduped.some((ind) => ind.periodeBulan === activeMonth) &&
+          !seenKpiMonthsRef.current.has(activeMonth)
+        ) {
+          const populated = storageService.ensureKpiIndicatorsForMonth(
+            activeMonth,
+            workEntriesRef.current.length > 0 ? workEntriesRef.current : undefined,
+            deduped
+          );
+          seenKpiMonthsRef.current.add(activeMonth);
+          setKpiIndicators(populated);
+        } else {
+          setKpiIndicators(deduped);
+        }
+        isInitialKpiSync = false;
+      } else if (!meta.fromCache && isInitialKpiSync) {
+        const seeded = storageService.seedInitialKpiIndicators(
+          activeMonth,
+          workEntriesRef.current.length > 0 ? workEntriesRef.current : undefined
+        );
+        seenKpiMonthsRef.current.add(activeMonth);
+        setKpiIndicators(seeded);
+        isInitialKpiSync = false;
+      } else if (!meta.fromCache) {
+        storageService.saveKpiIndicators([]);
+        setKpiIndicators([]);
+        isInitialKpiSync = false;
+      }
     });
 
     let isInitialAgendaSync = true;
@@ -279,11 +323,22 @@ export default function App() {
     };
   }, []);
 
-  // Whenever selectedMonth changes, ensure standard KPI indicators exist for that month (Request 1)
+  // Whenever selectedMonth changes (after Firestore sync), ensure KPI indicators exist for that month
   useEffect(() => {
-    if (selectedMonth) {
-      const synced = storageService.ensureKpiIndicatorsForMonth(selectedMonth, workEntries);
-      setKpiIndicators(synced);
+    if (selectedMonth && isKpiSyncedRef.current) {
+      const current = storageService.getKpiIndicators();
+      if (
+        !current.some((ind) => ind.periodeBulan === selectedMonth) &&
+        !seenKpiMonthsRef.current.has(selectedMonth)
+      ) {
+        const synced = storageService.ensureKpiIndicatorsForMonth(
+          selectedMonth,
+          workEntriesRef.current.length > 0 ? workEntriesRef.current : undefined,
+          current
+        );
+        seenKpiMonthsRef.current.add(selectedMonth);
+        setKpiIndicators(synced);
+      }
     }
   }, [selectedMonth]);
 
