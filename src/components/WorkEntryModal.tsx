@@ -532,57 +532,52 @@ export const WorkEntryModal: React.FC<WorkEntryModalProps> = ({
                   )}
                 </div>
 
-                {/* Row 2: Jadwal */}
-                <div className="pt-2 border-t border-slate-200/70">
-                  <label className="block font-semibold text-slate-900 mb-1.5">
-                    Jadwal
-                  </label>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <div className="flex items-center gap-2 bg-white px-2.5 py-1.5 rounded-lg border border-slate-300">
-                      <span className="text-[11px] font-medium text-slate-500 shrink-0">Dari:</span>
+                {/* Row 2: Jadwal & Jam Diperingkas */}
+                <div className="pt-2 border-t border-slate-200/70 space-y-2.5">
+                  {/* Jadwal */}
+                  <div>
+                    <label className="block font-semibold text-slate-900 mb-1 text-[11px]">
+                      Jadwal (Dari – Sampai Tanggal)
+                    </label>
+                    <div className="grid grid-cols-2 gap-2">
                       <input
                         type="date"
                         required
                         value={tanggalMulai}
                         onChange={(e) => setTanggalMulai(e.target.value)}
-                        className="w-full text-slate-900 font-medium focus:outline-none bg-transparent"
+                        className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-slate-900 text-xs font-medium focus:ring-2 focus:ring-emerald-500 focus:outline-none bg-white"
+                        title="Dari Tanggal"
                       />
-                    </div>
-                    <div className="flex items-center gap-2 bg-white px-2.5 py-1.5 rounded-lg border border-slate-300">
-                      <span className="text-[11px] font-medium text-slate-500 shrink-0">Sampai:</span>
                       <input
                         type="date"
                         value={tanggalSelesai}
                         onChange={(e) => setTanggalSelesai(e.target.value)}
-                        className="w-full text-slate-900 font-medium focus:outline-none bg-transparent"
+                        className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-slate-900 text-xs font-medium focus:ring-2 focus:ring-emerald-500 focus:outline-none bg-white"
+                        title="Sampai Tanggal"
                       />
                     </div>
                   </div>
-                </div>
 
-                {/* Row 3: Jam */}
-                <div className="pt-2 border-t border-slate-200/70">
-                  <label className="block font-semibold text-slate-900 mb-1.5 flex items-center gap-1">
-                    <Clock className="w-3.5 h-3.5 text-slate-600" />
-                    <span>Jam</span>
-                  </label>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <div className="flex items-center gap-2 bg-white px-2.5 py-1.5 rounded-lg border border-slate-300">
-                      <span className="text-[11px] font-medium text-slate-500 shrink-0">Dari:</span>
+                  {/* Jam */}
+                  <div>
+                    <label className="block font-semibold text-slate-900 mb-1 text-[11px] flex items-center gap-1">
+                      <Clock className="w-3.5 h-3.5 text-slate-600" />
+                      <span>Jam (Dari – Sampai Waktu)</span>
+                    </label>
+                    <div className="grid grid-cols-2 gap-2">
                       <input
                         type="time"
                         value={jamMulai}
                         onChange={(e) => setJamMulai(e.target.value)}
-                        className="w-full text-slate-900 font-medium focus:outline-none bg-transparent"
+                        className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-slate-900 text-xs font-medium focus:ring-2 focus:ring-emerald-500 focus:outline-none bg-white"
+                        title="Dari Jam"
                       />
-                    </div>
-                    <div className="flex items-center gap-2 bg-white px-2.5 py-1.5 rounded-lg border border-slate-300">
-                      <span className="text-[11px] font-medium text-slate-500 shrink-0">Sampai:</span>
                       <input
                         type="time"
                         value={jamSelesai}
                         onChange={(e) => setJamSelesai(e.target.value)}
-                        className="w-full text-slate-900 font-medium focus:outline-none bg-transparent"
+                        className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-slate-900 text-xs font-medium focus:ring-2 focus:ring-emerald-500 focus:outline-none bg-white"
+                        title="Sampai Jam"
                       />
                     </div>
                   </div>
