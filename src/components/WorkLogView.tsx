@@ -996,6 +996,16 @@ export const WorkLogView: React.FC<WorkLogViewProps> = ({
           </>
         )}
       </div>
+
+      {/* Floating Action Button (+) for creating new work entry */}
+      <button
+        type="button"
+        onClick={onAddEntry}
+        className="fixed bottom-20 right-4 md:bottom-8 md:right-8 z-45 w-14 h-14 bg-emerald-600 hover:bg-emerald-700 text-white rounded-full shadow-2xl flex items-center justify-center transition-transform hover:scale-105 active:scale-95 cursor-pointer border-2 border-white"
+        title="Tambah Catatan Pekerjaan Baru"
+      >
+        <Plus className="w-7 h-7" />
+      </button>
     </div>
   );
 };
