@@ -67,16 +67,75 @@ export function isWorkEntryInMonth(entry: WorkEntry, selectedMonth: string): boo
   return startMonth === selectedMonth;
 }
 
+export function getDepartmentEffectiveIndicators(
+  bidang: Department,
+  indicators: KpiIndicator[],
+  workEntries: WorkEntry[],
+  periodeBulan: string
+): KpiIndicator[] {
+  let deptIndicators = indicators.filter(
+    (i) => i.bidang === bidang && i.periodeBulan === periodeBulan
+  );
+
+  // If no indicators exist specifically for this month, fallback to department indicator templates
+  if (deptIndicators.length === 0) {
+    const seenNames = new Set<string>();
+    indicators
+      .filter((i) => i.bidang === bidang)
+      .forEach((i) => {
+        const clean = i.namaIndikator.trim().toLowerCase();
+        if (!seenNames.has(clean)) {
+          seenNames.add(clean);
+          deptIndicators.push({
+            ...i,
+            periodeBulan,
+            realisasi: 0,
+          });
+        }
+      });
+  }
+
+  return deptIndicators.map((ind) => {
+    if (!workEntries || workEntries.length === 0) return ind;
+    const completedCount = workEntries.filter((e) => {
+      const isDone = e.status === 'Selesai';
+      return (
+        isDone &&
+        doesWorkEntryMatchKpi(e, ind.namaIndikator, ind.bidang) &&
+        isWorkEntryInMonth(e, periodeBulan)
+      );
+    }).length;
+
+    return {
+      ...ind,
+      realisasi: Math.max(completedCount, ind.realisasi || 0),
+    };
+  });
+}
+
+export function calculateDepartmentKpiScore(
+  bidang: Department,
+  indicators: KpiIndicator[],
+  workEntries: WorkEntry[],
+  periodeBulan: string
+): number {
+  const effectiveIndicators = getDepartmentEffectiveIndicators(bidang, indicators, workEntries, periodeBulan);
+  if (effectiveIndicators.length === 0) return 0;
+
+  const totalScore = effectiveIndicators.reduce(
+    (acc, ind) => acc + calculateIndicatorAchievement(ind).cappedPercentage,
+    0
+  );
+
+  return Number((totalScore / effectiveIndicators.length).toFixed(2));
+}
+
 export function calculateDepartmentSummary(
   bidang: Department,
   indicators: KpiIndicator[],
   workEntries: WorkEntry[],
   periodeBulan: string
 ): DepartmentSummary {
-  const deptIndicators = indicators.filter(
-    (ind) => ind.bidang === bidang && ind.periodeBulan === periodeBulan
-  );
-
   const deptEntries = workEntries.filter((entry) => {
     return entry.bidang === bidang && isWorkEntryInMonth(entry, periodeBulan);
   });
@@ -86,31 +145,8 @@ export function calculateDepartmentSummary(
   const pekerjaanProses = deptEntries.filter((e) => e.status === 'Proses').length;
   const pekerjaanBelum = deptEntries.filter((e) => e.status === 'Belum dikerjakan').length;
 
-  let totalIndicatorScore = 0;
-  if (deptIndicators.length > 0) {
-    totalIndicatorScore = deptIndicators.reduce((acc, ind) => {
-      const indName = ind.namaIndikator.trim().toLowerCase();
-      // Count completed entries matching this indicator in this month
-      const completedForInd = deptEntries.filter((e) => {
-        if (e.status !== 'Selesai') return false;
-        if (e.indikatorKpi) {
-          return e.indikatorKpi.trim().toLowerCase() === indName;
-        }
-        return e.namaPekerjaan.toLowerCase().includes(indName);
-      }).length;
-
-      const effectiveRealisasi = completedForInd > 0 ? completedForInd : (ind.realisasi || 0);
-      const cap = Math.min(100, (effectiveRealisasi / Math.max(0.0001, ind.target)) * 100);
-      return acc + cap;
-    }, 0);
-  }
-
-  let nilaiKpi = 0;
-  if (totalPekerjaan > 0) {
-    nilaiKpi = (pekerjaanSelesai / totalPekerjaan) * 100;
-  } else if (deptIndicators.length > 0) {
-    nilaiKpi = totalIndicatorScore / deptIndicators.length;
-  }
+  const persentasePekerjaanSelesai = totalPekerjaan > 0 ? Number(((pekerjaanSelesai / totalPekerjaan) * 100).toFixed(1)) : 0;
+  const nilaiKpi = calculateDepartmentKpiScore(bidang, indicators, workEntries, periodeBulan);
 
   return {
     bidang,
@@ -118,7 +154,8 @@ export function calculateDepartmentSummary(
     pekerjaanSelesai,
     pekerjaanProses,
     pekerjaanBelum,
-    nilaiKpi: Number(nilaiKpi.toFixed(2)),
+    nilaiKpi,
+    persentasePekerjaanSelesai,
     totalBobot: 100,
   };
 }

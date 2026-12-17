@@ -73,7 +73,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const itSummary = calculateDepartmentSummary('IT', kpiIndicators, workEntries, selectedMonth);
   const umumSummary = calculateDepartmentSummary('Umum', kpiIndicators, workEntries, selectedMonth);
 
-  // Overall KPI Score calculation: total pekerjaan selesai / total pekerjaan ditugaskan
+  // Overall KPI Score calculation: average of KPI indicator achievement
   let overallKpiScore = 0;
   if (selectedDepartment === 'Humas') {
     overallKpiScore = humasSummary.nilaiKpi;
@@ -82,10 +82,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   } else if (selectedDepartment === 'Umum') {
     overallKpiScore = umumSummary.nilaiKpi;
   } else {
-    overallKpiScore = totalPekerjaan > 0 ? (pekerjaanSelesai / totalPekerjaan) * 100 : 0;
+    overallKpiScore = Number(((humasSummary.nilaiKpi + itSummary.nilaiKpi + umumSummary.nilaiKpi) / 3).toFixed(2));
   }
-
-  const kpiBadge = getKpiStatusBadge(overallKpiScore);
 
   // Recent work entries (sorted by tanggalMasuk descending, max 5 rows)
   const recentEntries = [...monthWorkEntries]
@@ -417,9 +415,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <TrendingUp className="w-5 h-5 text-emerald-700" />
             </div>
             <div>
-              <h3 className="text-base font-bold text-slate-900">Grafik Tren Pekerjaan Selesai (6 Bulan)</h3>
+              <h3 className="text-base font-bold text-slate-900">Grafik Tren Capaian KPI (6 Bulan)</h3>
               <p className="text-xs text-slate-500">
-                Persentase capaian per bagian dari {trendChartData[0]?.label} hingga {trendChartData[5]?.label}
+                Persentase rata-rata capaian indikator KPI bulanan per bagian dari {trendChartData[0]?.label} hingga {trendChartData[5]?.label}
               </p>
             </div>
           </div>
@@ -460,7 +458,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         {payload.map((entry: any) => (
                           <div key={entry.name} className="flex items-center justify-between gap-4">
                             <span style={{ color: entry.color }} className="font-medium">
-                              Bagian {entry.name}:
+                              Capaian KPI {entry.name}:
                             </span>
                             <span className="font-mono font-bold">{Number(entry.value).toFixed(1)}%</span>
                           </div>

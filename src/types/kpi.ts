@@ -64,7 +64,8 @@ export interface DepartmentSummary {
   pekerjaanSelesai: number;
   pekerjaanProses: number;
   pekerjaanBelum: number;
-  nilaiKpi: number; // overall % (0 - 100)
+  nilaiKpi: number; // overall % (0 - 100) based on KPI Indicator achievement
+  persentasePekerjaanSelesai?: number;
   totalBobot?: number;
 }
 

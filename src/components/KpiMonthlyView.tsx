@@ -2,10 +2,10 @@ import React from 'react';
 import { WorkEntry, KpiIndicator, Department } from '../types/kpi';
 import {
   calculateIndicatorAchievement,
-  doesWorkEntryMatchKpi,
+  calculateDepartmentKpiScore,
+  getDepartmentEffectiveIndicators,
   formatMonthLabel,
   getKpiStatusBadge,
-  isWorkEntryInMonth,
 } from '../utils/kpiCalculations';
 import {
   Plus,
@@ -41,62 +41,15 @@ export const KpiMonthlyView: React.FC<KpiMonthlyViewProps> = ({
 }) => {
   const monthLabel = formatMonthLabel(selectedMonth);
 
-  const getEffectiveIndicator = (ind: KpiIndicator): KpiIndicator => {
-    if (!workEntries || workEntries.length === 0) return ind;
-    const completedCount = workEntries.filter((e) => {
-      const isDone = e.status === 'Selesai';
-      return (
-        isDone &&
-        doesWorkEntryMatchKpi(e, ind.namaIndikator, ind.bidang) &&
-        isWorkEntryInMonth(e, ind.periodeBulan)
-      );
-    }).length;
+  // Filter and compute effective indicators per department
+  const humasIndicators = getDepartmentEffectiveIndicators('Humas', kpiIndicators, workEntries, selectedMonth);
+  const itIndicators = getDepartmentEffectiveIndicators('IT', kpiIndicators, workEntries, selectedMonth);
+  const umumIndicators = getDepartmentEffectiveIndicators('Umum', kpiIndicators, workEntries, selectedMonth);
 
-    return {
-      ...ind,
-      realisasi: completedCount,
-    };
-  };
-
-  // Filter indicators by month
-  const humasIndicators = kpiIndicators
-    .filter((i) => i.bidang === 'Humas' && i.periodeBulan === selectedMonth)
-    .map(getEffectiveIndicator);
-
-  const itIndicators = kpiIndicators
-    .filter((i) => i.bidang === 'IT' && i.periodeBulan === selectedMonth)
-    .map(getEffectiveIndicator);
-
-  const umumIndicators = kpiIndicators
-    .filter((i) => i.bidang === 'Umum' && i.periodeBulan === selectedMonth)
-    .map(getEffectiveIndicator);
-
-  // Average score for Humas
-  const humasAvgScore =
-    humasIndicators.length > 0
-      ? humasIndicators.reduce(
-          (acc, ind) => acc + calculateIndicatorAchievement(ind).cappedPercentage,
-          0
-        ) / humasIndicators.length
-      : 0;
-
-  // Average score for IT
-  const itAvgScore =
-    itIndicators.length > 0
-      ? itIndicators.reduce(
-          (acc, ind) => acc + calculateIndicatorAchievement(ind).cappedPercentage,
-          0
-        ) / itIndicators.length
-      : 0;
-
-  // Average score for Umum
-  const umumAvgScore =
-    umumIndicators.length > 0
-      ? umumIndicators.reduce(
-          (acc, ind) => acc + calculateIndicatorAchievement(ind).cappedPercentage,
-          0
-        ) / umumIndicators.length
-      : 0;
+  // Department average scores
+  const humasAvgScore = calculateDepartmentKpiScore('Humas', kpiIndicators, workEntries, selectedMonth);
+  const itAvgScore = calculateDepartmentKpiScore('IT', kpiIndicators, workEntries, selectedMonth);
+  const umumAvgScore = calculateDepartmentKpiScore('Umum', kpiIndicators, workEntries, selectedMonth);
 
   const humasBadge = getKpiStatusBadge(humasAvgScore);
   const itBadge = getKpiStatusBadge(itAvgScore);
