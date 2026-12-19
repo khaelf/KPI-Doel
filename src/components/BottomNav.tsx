@@ -3,14 +3,13 @@ import {
   ClipboardList,
   Target,
   FileBarChart,
-  Calendar,
   CalendarDays,
   CheckSquare,
 } from 'lucide-react';
 
 interface BottomNavProps {
-  activeTab: 'dashboard' | 'catatan' | 'kpi' | 'agenda' | 'kalender' | 'laporan' | 'checklist';
-  setActiveTab: (tab: 'dashboard' | 'catatan' | 'kpi' | 'agenda' | 'kalender' | 'laporan' | 'checklist') => void;
+  activeTab: 'dashboard' | 'catatan' | 'kpi' | 'kalender' | 'laporan' | 'checklist';
+  setActiveTab: (tab: 'dashboard' | 'catatan' | 'kpi' | 'kalender' | 'laporan' | 'checklist') => void;
   deadlineCount?: number;
 }
 
@@ -47,11 +46,6 @@ export const BottomNav: React.FC<BottomNavProps> = ({
       icon: CheckSquare,
     },
     {
-      id: 'agenda' as const,
-      label: 'Agenda',
-      icon: Calendar,
-    },
-    {
       id: 'laporan' as const,
       label: 'Laporan',
       icon: FileBarChart,
@@ -63,7 +57,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
       aria-label="Navigasi Bawah Ponsel"
       className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-[#1b4332]/95 backdrop-blur-md border-t border-emerald-800/80 shadow-[0_-4px_25px_rgba(0,0,0,0.3)] pb-[max(0.5rem,env(safe-area-inset-bottom,0px))] pt-1.5 px-1 no-print select-none"
     >
-      <div className="grid grid-cols-7 items-center w-full max-w-lg mx-auto">
+      <div className="grid grid-cols-6 items-center w-full max-w-lg mx-auto">
         {tabs.map((tab) => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.id;

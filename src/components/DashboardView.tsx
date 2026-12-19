@@ -17,7 +17,6 @@ import {
   Megaphone,
   Monitor,
   Building2,
-  Calendar,
   MapPin,
   TrendingUp,
 } from 'lucide-react';
@@ -38,7 +37,7 @@ interface DashboardViewProps {
   agendaItems?: AgendaItem[];
   selectedMonth: string;
   selectedDepartment: 'Semua' | Department;
-  onNavigateTab: (tab: 'catatan' | 'kpi' | 'laporan' | 'agenda') => void;
+  onNavigateTab: (tab: 'catatan' | 'kpi' | 'laporan') => void;
   onNavigateToCatatanWithStatus?: (status: 'Semua' | 'Belum dikerjakan' | 'Proses' | 'Selesai') => void;
   onOpenAddModal?: () => void;
   onQuickUpdateStatus: (id: string, newStatus: 'Belum dikerjakan' | 'Proses' | 'Selesai') => void;
@@ -624,79 +623,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     ))}
                   </tbody>
                 </table>
-              </div>
-            )}
-          </div>
-        );
-      })()}
-
-      {/* Agenda Kegiatan Terdekat Widget */}
-      {(() => {
-        const upcomingAgendas = agendaItems
-          .filter((item) => {
-            const matchesDept =
-              selectedDepartment === 'Semua' ||
-              item.bidang === 'Semua' ||
-              item.bidang === selectedDepartment;
-            return matchesDept && item.status !== 'Dibatalkan';
-          })
-          .sort((a, b) => a.tanggal.localeCompare(b.tanggal))
-          .slice(0, 3);
-
-        return (
-          <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden p-5">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
-              <div className="flex items-center gap-2">
-                <Calendar className="w-5 h-5 text-emerald-700" />
-                <div>
-                  <h3 className="text-base font-bold text-slate-900">Agenda Kegiatan Terdekat</h3>
-                  <p className="text-xs text-slate-500">Jadwal kegiatan penting Humas & IT</p>
-                </div>
-              </div>
-              <button
-                onClick={() => onNavigateTab('agenda')}
-                className="text-xs font-bold text-emerald-700 hover:text-emerald-800 flex items-center gap-1 cursor-pointer"
-              >
-                <span>Buka Menu Agenda</span>
-                <ArrowRight className="w-4 h-4" />
-              </button>
-            </div>
-
-            {upcomingAgendas.length === 0 ? (
-              <p className="text-xs text-slate-500 py-3 text-center">Belum ada agenda kegiatan mendatang.</p>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                {upcomingAgendas.map((item) => (
-                  <div
-                    key={item.id}
-                    onClick={() => onNavigateTab('agenda')}
-                    className="p-3.5 rounded-xl border border-slate-200/90 hover:border-emerald-400 hover:bg-emerald-50/40 transition-all cursor-pointer text-xs space-y-1.5"
-                  >
-                    <div className="flex items-center justify-between gap-1">
-                      <span className="font-mono text-[11px] font-bold text-emerald-800 bg-emerald-100/70 px-2 py-0.5 rounded">
-                        {item.tanggal}
-                      </span>
-                      <span
-                        className={`text-[10px] font-bold px-2 py-0.5 rounded ${
-                          item.status === 'Selesai'
-                            ? 'bg-emerald-100 text-emerald-800'
-                            : item.status === 'Berlangsung'
-                            ? 'bg-amber-100 text-amber-800'
-                            : 'bg-blue-100 text-blue-800'
-                        }`}
-                      >
-                        {item.status}
-                      </span>
-                    </div>
-                    <div className="font-bold text-slate-900 line-clamp-1">{item.judul}</div>
-                    {item.lokasi && (
-                      <div className="text-slate-500 flex items-center gap-1 text-[11px] truncate">
-                        <MapPin className="w-3 h-3 text-slate-400 shrink-0" />
-                        <span className="truncate">{item.lokasi}</span>
-                      </div>
-                    )}
-                  </div>
-                ))}
               </div>
             )}
           </div>

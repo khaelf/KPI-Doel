@@ -39,7 +39,10 @@ import {
   Grid,
   Sparkles,
   Building2,
+  X,
 } from 'lucide-react';
+
+type NoteStatFilter = 'all' | 'pinned' | 'pending' | 'completed';
 
 interface CalendarViewProps {
   calendarNotes: CalendarNote[];
@@ -156,6 +159,37 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   const [viewMode, setViewMode] = useState<'calendar' | 'list'>('calendar');
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<'Semua' | NoteCategory>('Semua');
+  const [statusFilter, setStatusFilter] = useState<NoteStatFilter>('all');
+  const [onlySelectedMonth, setOnlySelectedMonth] = useState(false);
+
+  const handleStatCardClick = (filter: NoteStatFilter) => {
+    if (filter === 'all') {
+      if (statusFilter === 'all' && onlySelectedMonth && viewMode === 'list') {
+        setOnlySelectedMonth(false);
+        setViewMode('calendar');
+      } else {
+        setStatusFilter('all');
+        setOnlySelectedMonth(true);
+        setViewMode('list');
+      }
+      return;
+    }
+
+    if (statusFilter === filter && onlySelectedMonth && viewMode === 'list') {
+      setStatusFilter('all');
+      setOnlySelectedMonth(false);
+      setViewMode('calendar');
+    } else {
+      setStatusFilter(filter);
+      setOnlySelectedMonth(true);
+      setViewMode('list');
+    }
+  };
+
+  const resetStatFilter = () => {
+    setStatusFilter('all');
+    setOnlySelectedMonth(false);
+  };
   const [hijriOffset, setHijriOffset] = useState<number>(() => {
     const saved = localStorage.getItem('parabek_hijri_offset');
     return saved !== null ? parseInt(saved, 10) : 0;
@@ -247,8 +281,8 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     return formatDateIndo(note.tanggal);
   };
 
-  // Filter notes by department, category, and search query
-  const filteredNotes = calendarNotes.filter((note) => {
+  // Filter notes by department, category, and search query (base set for metric counts)
+  const baseFilteredNotes = calendarNotes.filter((note) => {
     const isDeptMatch =
       selectedDepartment === 'Semua' ||
       !note.bidang ||
@@ -269,13 +303,24 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     return isDeptMatch && isCatMatch && isSearchMatch;
   });
 
-  // Filter notes whose date range covers the selected month
-  const monthNotes = filteredNotes.filter((n) => {
+  const matchesStatusFilter = (note: CalendarNote): boolean => {
+    if (statusFilter === 'pinned') return !!note.isPinned;
+    if (statusFilter === 'pending') return !note.isCompleted;
+    if (statusFilter === 'completed') return !!note.isCompleted;
+    return true;
+  };
+
+  // Filter notes whose date range covers the selected month (used for metric cards)
+  const monthNotes = baseFilteredNotes.filter((n) => {
     if (!n.tanggal) return false;
     const startMonth = n.tanggal.substring(0, 7);
     const endMonth = (n.tanggalSelesai && n.tanggalSelesai > n.tanggal ? n.tanggalSelesai : n.tanggal).substring(0, 7);
     return startMonth <= selectedMonth && endMonth >= selectedMonth;
   });
+
+  // Filtered notes applying active stat card filter
+  const filteredNotes = baseFilteredNotes.filter(matchesStatusFilter);
+  const listNotes = (onlySelectedMonth ? monthNotes : baseFilteredNotes).filter(matchesStatusFilter);
 
   // Map notes by date (YYYY-MM-DD -> CalendarNote[]), expanding multi-day notes across all dates
   const notesByDate = new Map<string, CalendarNote[]>();
@@ -369,8 +414,11 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           {/* View Mode Toggle */}
           <div className="bg-slate-100 p-1 rounded-xl flex items-center border border-slate-200 text-xs">
             <button
-              onClick={() => setViewMode('calendar')}
-              className={`px-3 py-1.5 rounded-lg font-semibold flex items-center gap-1.5 transition-all ${
+              onClick={() => {
+                setViewMode('calendar');
+                setOnlySelectedMonth(false);
+              }}
+              className={`px-3 py-1.5 rounded-lg font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
                 viewMode === 'calendar'
                   ? 'bg-white text-emerald-800 shadow-xs font-bold'
                   : 'text-slate-600 hover:text-slate-900'
@@ -380,15 +428,18 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               <span>Kalender Grid</span>
             </button>
             <button
-              onClick={() => setViewMode('list')}
-              className={`px-3 py-1.5 rounded-lg font-semibold flex items-center gap-1.5 transition-all ${
-                viewMode === 'list'
+              onClick={() => {
+                setViewMode('list');
+                resetStatFilter();
+              }}
+              className={`px-3 py-1.5 rounded-lg font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
+                viewMode === 'list' && !onlySelectedMonth && statusFilter === 'all'
                   ? 'bg-white text-emerald-800 shadow-xs font-bold'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               <List className="w-3.5 h-3.5" />
-              <span>Semua Note ({filteredNotes.length})</span>
+              <span>Semua Note ({baseFilteredNotes.length})</span>
             </button>
           </div>
 
@@ -403,9 +454,18 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
         </div>
       </div>
 
-      {/* Metric Cards */}
+      {/* Metric Cards (Clickable Filters) */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-        <div className="bg-white p-4 rounded-xl border border-slate-200/80 shadow-xs flex items-center justify-between">
+        <button
+          type="button"
+          onClick={() => handleStatCardClick('all')}
+          title="Klik untuk menampilkan semua catatan bulan ini"
+          className={`w-full text-left bg-white p-4 rounded-xl border shadow-xs flex items-center justify-between transition-all cursor-pointer ${
+            statusFilter === 'all' && onlySelectedMonth
+              ? 'border-slate-800 ring-2 ring-slate-800/10 shadow-sm'
+              : 'border-slate-200/80 hover:border-slate-300 hover:shadow-sm'
+          }`}
+        >
           <div>
             <p className="text-[11px] font-semibold text-slate-500">Total Note Bulan Ini</p>
             <p className="text-xl font-bold font-mono text-slate-900 mt-0.5">{totalNotesInMonth}</p>
@@ -413,9 +473,18 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           <div className="w-9 h-9 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
             <CalendarDays className="w-5 h-5" />
           </div>
-        </div>
+        </button>
 
-        <div className="bg-white p-4 rounded-xl border border-slate-200/80 shadow-xs flex items-center justify-between">
+        <button
+          type="button"
+          onClick={() => handleStatCardClick('pinned')}
+          title="Klik untuk menampilkan catatan disematkan / penting"
+          className={`w-full text-left bg-white p-4 rounded-xl border shadow-xs flex items-center justify-between transition-all cursor-pointer ${
+            statusFilter === 'pinned'
+              ? 'border-amber-500 ring-2 ring-amber-500/15 shadow-sm'
+              : 'border-slate-200/80 hover:border-amber-300 hover:shadow-sm'
+          }`}
+        >
           <div>
             <p className="text-[11px] font-semibold text-amber-600">Disematkan / Penting</p>
             <p className="text-xl font-bold font-mono text-amber-700 mt-0.5">{pinnedNotesCount}</p>
@@ -423,9 +492,18 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           <div className="w-9 h-9 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
             <Pin className="w-5 h-5" />
           </div>
-        </div>
+        </button>
 
-        <div className="bg-white p-4 rounded-xl border border-slate-200/80 shadow-xs flex items-center justify-between">
+        <button
+          type="button"
+          onClick={() => handleStatCardClick('pending')}
+          title="Klik untuk menampilkan catatan yang belum selesai"
+          className={`w-full text-left bg-white p-4 rounded-xl border shadow-xs flex items-center justify-between transition-all cursor-pointer ${
+            statusFilter === 'pending'
+              ? 'border-blue-500 ring-2 ring-blue-500/15 shadow-sm'
+              : 'border-slate-200/80 hover:border-blue-300 hover:shadow-sm'
+          }`}
+        >
           <div>
             <p className="text-[11px] font-semibold text-blue-600">Belum Selesai</p>
             <p className="text-xl font-bold font-mono text-blue-700 mt-0.5">{pendingNotesCount}</p>
@@ -433,9 +511,18 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           <div className="w-9 h-9 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
             <Clock className="w-5 h-5" />
           </div>
-        </div>
+        </button>
 
-        <div className="bg-white p-4 rounded-xl border border-slate-200/80 shadow-xs flex items-center justify-between">
+        <button
+          type="button"
+          onClick={() => handleStatCardClick('completed')}
+          title="Klik untuk menampilkan catatan yang sudah selesai"
+          className={`w-full text-left bg-white p-4 rounded-xl border shadow-xs flex items-center justify-between transition-all cursor-pointer ${
+            statusFilter === 'completed'
+              ? 'border-emerald-600 ring-2 ring-emerald-500/15 shadow-sm'
+              : 'border-slate-200/80 hover:border-emerald-300 hover:shadow-sm'
+          }`}
+        >
           <div>
             <p className="text-[11px] font-semibold text-emerald-600">Catatan Selesai</p>
             <p className="text-xl font-bold font-mono text-emerald-700 mt-0.5">{completedNotesCount}</p>
@@ -443,8 +530,42 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           <div className="w-9 h-9 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
             <CheckCircle2 className="w-5 h-5" />
           </div>
-        </div>
+        </button>
       </div>
+
+      {/* Active Stat Card Filter Bar */}
+      {(statusFilter !== 'all' || onlySelectedMonth) && (
+        <div className="bg-emerald-50/80 border border-emerald-200 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="flex items-center gap-2 text-emerald-900">
+            <Filter className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+            <span className="font-semibold">
+              Filter:{' '}
+              {statusFilter === 'pinned'
+                ? 'Disematkan / Penting'
+                : statusFilter === 'pending'
+                ? 'Belum Selesai'
+                : statusFilter === 'completed'
+                ? 'Catatan Selesai'
+                : 'Semua Catatan'}
+              {onlySelectedMonth ? ` (${formatMonthLabel(selectedMonth)})` : ''}
+            </span>
+            <span className="font-mono font-bold bg-white text-emerald-800 border border-emerald-200 px-1.5 py-0.5 rounded text-[11px]">
+              {viewMode === 'list' ? listNotes.length : filteredNotes.length}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              resetStatFilter();
+              setViewMode('calendar');
+            }}
+            className="inline-flex items-center gap-1 px-2.5 py-1 bg-white hover:bg-emerald-100 text-emerald-800 border border-emerald-300 rounded-lg font-semibold transition-colors cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5" />
+            <span>Reset Filter</span>
+          </button>
+        </div>
+      )}
 
       {/* Filter and Search Bar */}
       <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 text-xs">
@@ -913,12 +1034,12 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
       ) : (
         /* LIST VIEW MODE (Semua Catatan) */
         <div className="space-y-3">
-          {filteredNotes.length === 0 ? (
+          {listNotes.length === 0 ? (
             <div className="bg-white rounded-2xl border border-slate-200/80 p-12 text-center text-slate-500">
               <CalendarIcon className="w-10 h-10 text-slate-300 mx-auto mb-2" />
               <h3 className="font-bold text-slate-700 text-sm">Tidak Ada Catatan Ditemukan</h3>
               <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto">
-                {searchQuery || categoryFilter !== 'Semua'
+                {searchQuery || categoryFilter !== 'Semua' || statusFilter !== 'all' || onlySelectedMonth
                   ? 'Tidak ada catatan yang cocok dengan filter atau kata kunci pencarian.'
                   : 'Belum ada catatan atau memo yang tersimpan di kalender.'}
               </p>
@@ -932,7 +1053,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {[...filteredNotes]
+              {[...listNotes]
                 .sort((a, b) => {
                   if (a.isPinned !== b.isPinned) return a.isPinned ? -1 : 1;
                   return b.tanggal.localeCompare(a.tanggal);

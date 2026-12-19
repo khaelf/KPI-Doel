@@ -7,7 +7,6 @@ import { Navbar } from './components/Navbar';
 import { DashboardView } from './components/DashboardView';
 import { WorkLogView } from './components/WorkLogView';
 import { KpiMonthlyView } from './components/KpiMonthlyView';
-import { AgendaView } from './components/AgendaView';
 import { CalendarView } from './components/CalendarView';
 import { ReportView } from './components/ReportView';
 import { ChecklistView } from './components/ChecklistView';
@@ -20,7 +19,7 @@ import { BottomNav } from './components/BottomNav';
 
 export default function App() {
   const isClosingModalRef = React.useRef(false);
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'catatan' | 'kpi' | 'agenda' | 'kalender' | 'laporan' | 'checklist'>('dashboard');
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'catatan' | 'kpi' | 'kalender' | 'laporan' | 'checklist'>('dashboard');
   const [selectedDepartment, setSelectedDepartment] = useState<'Semua' | Department>('Semua');
   const [selectedMonth, setSelectedMonth] = useState<string>(() => getCurrentMonthString());
   const [catatanStatusFilter, setCatatanStatusFilter] = useState<'Semua' | TaskStatus>('Semua');
@@ -64,7 +63,7 @@ export default function App() {
 
     const handlePopState = (e: PopStateEvent) => {
       if (e.state) {
-        if (e.state.activeTab) {
+        if (e.state.activeTab && e.state.activeTab !== 'agenda') {
           setActiveTab(e.state.activeTab);
         }
         setIsWorkModalOpen(e.state.modal === 'work');
@@ -84,7 +83,7 @@ export default function App() {
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
-  const changeTab = (tab: 'dashboard' | 'catatan' | 'kpi' | 'agenda' | 'kalender' | 'laporan' | 'checklist') => {
+  const changeTab = (tab: 'dashboard' | 'catatan' | 'kpi' | 'kalender' | 'laporan' | 'checklist') => {
     if (activeTab !== tab || isWorkModalOpen || isKpiModalOpen || isAgendaModalOpen || isNoteModalOpen) {
       setActiveTab(tab);
       setIsWorkModalOpen(false);
@@ -634,18 +633,6 @@ export default function App() {
             onDeleteIndicator={handleDeleteKpiIndicator}
             onQuickUpdateRealisasi={handleQuickUpdateRealisasi}
             onViewIndicatorWorks={handleViewKpiWorks}
-          />
-        )}
-
-        {activeTab === 'agenda' && (
-          <AgendaView
-            agendaItems={agendaItems}
-            selectedMonth={selectedMonth}
-            selectedDepartment={selectedDepartment}
-            onAddAgenda={() => openAgendaModal(null)}
-            onEditAgenda={(item) => openAgendaModal(item)}
-            onDeleteAgenda={handleDeleteAgenda}
-            onQuickStatusChange={handleQuickStatusAgenda}
           />
         )}
 

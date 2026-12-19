@@ -8,7 +8,6 @@ import {
   Target,
   FileBarChart,
   RefreshCw,
-  Calendar,
   CalendarDays,
   Bell,
   CheckSquare,
@@ -16,8 +15,8 @@ import {
 import { PWAInstallButton } from './PWAInstallButton';
 
 interface NavbarProps {
-  activeTab: 'dashboard' | 'catatan' | 'kpi' | 'agenda' | 'kalender' | 'laporan' | 'checklist';
-  setActiveTab: (tab: 'dashboard' | 'catatan' | 'kpi' | 'agenda' | 'kalender' | 'laporan' | 'checklist') => void;
+  activeTab: 'dashboard' | 'catatan' | 'kpi' | 'kalender' | 'laporan' | 'checklist';
+  setActiveTab: (tab: 'dashboard' | 'catatan' | 'kpi' | 'kalender' | 'laporan' | 'checklist') => void;
   selectedDepartment: 'Semua' | Department;
   setSelectedDepartment: (dept: 'Semua' | Department) => void;
   selectedMonth: string;
@@ -238,18 +237,6 @@ export const Navbar: React.FC<NavbarProps> = ({
           >
             <Target className="w-4 h-4" />
             <span>KPI Bulanan</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('agenda')}
-            className={`flex items-center gap-2 px-3.5 py-2 rounded-lg transition-all whitespace-nowrap ${
-              activeTab === 'agenda'
-                ? 'bg-white/10 text-white font-semibold border border-white/20'
-                : 'text-emerald-200 hover:text-white hover:bg-white/5'
-            }`}
-          >
-            <Calendar className="w-4 h-4" />
-            <span>Agenda</span>
           </button>
 
           <button
