@@ -153,7 +153,7 @@ export const CalendarNoteModal: React.FC<CalendarNoteModalProps> = ({
                 autoCapitalize="words"
                 placeholder="Contoh: Pengingat Rapat Koordinasi, Beli Kabel FO..."
                 value={judul}
-                onChange={(e) => setJudul(autoCapitalizeText(e.target.value))}
+                onChange={(e) => setJudul(e.target.value)}
                 className="w-full px-3 py-2 border border-slate-300 rounded-lg text-slate-900 font-medium focus:ring-2 focus:ring-emerald-500 focus:outline-none"
               />
             </div>
@@ -238,7 +238,7 @@ export const CalendarNoteModal: React.FC<CalendarNoteModalProps> = ({
                   autoCapitalize="words"
                   placeholder="Contoh: Lapangan Futsal, Aula Parabek..."
                   value={lokasi}
-                  onChange={(e) => setLokasi(autoCapitalizeText(e.target.value))}
+                  onChange={(e) => setLokasi(e.target.value)}
                   className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-slate-900 font-medium focus:ring-2 focus:ring-emerald-500 focus:outline-none bg-white"
                 />
               </div>
@@ -318,7 +318,7 @@ export const CalendarNoteModal: React.FC<CalendarNoteModalProps> = ({
                 rows={3}
                 placeholder="Tulis detail catatan, hasil diskusi, atau daftar poin pengingat..."
                 value={isi}
-                onChange={(e) => setIsi(autoCapitalizeText(e.target.value))}
+                onChange={(e) => setIsi(e.target.value)}
                 className="w-full px-3 py-2 border border-slate-300 rounded-lg text-slate-900 font-medium focus:ring-2 focus:ring-emerald-500 focus:outline-none resize-none"
               />
             </div>

@@ -279,21 +279,10 @@ export default function App() {
       isInitialAgendaSync = false;
     });
 
-    let isInitialNoteSync = true;
-    const unsubscribeNotes = firebaseDataService.subscribeCalendarNotes((fsNotes) => {
-      if (fsNotes && fsNotes.length > 0) {
-        setCalendarNotes(fsNotes);
-        storageService.saveCalendarNotes(fsNotes);
-      } else if (isInitialNoteSync) {
-        const localNotes = storageService.getCalendarNotes();
-        if (localNotes.length > 0) {
-          localNotes.forEach((n) => firebaseDataService.saveCalendarNote(n));
-        }
-      } else {
-        setCalendarNotes([]);
-        storageService.saveCalendarNotes([]);
-      }
-      isInitialNoteSync = false;
+    const unsubscribeNotes = firebaseDataService.subscribeCalendarNotes((fsNotes, meta) => {
+      if (meta?.fromCache && fsNotes.length === 0) return;
+      setCalendarNotes(fsNotes);
+      storageService.saveCalendarNotes(fsNotes);
     });
 
     let isInitialChecklistSync = true;

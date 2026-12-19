@@ -554,15 +554,12 @@ export const storageService = {
     try {
       const data = localStorage.getItem(CALENDAR_NOTES_KEY);
       if (!data) {
-        this.saveCalendarNotes(INITIAL_CALENDAR_NOTES);
-        // Seed initial calendar notes to Firestore
-        INITIAL_CALENDAR_NOTES.forEach((note) => firebaseDataService.saveCalendarNote(note));
-        return INITIAL_CALENDAR_NOTES;
+        return [];
       }
       return JSON.parse(data);
     } catch (e) {
       console.error('Error loading calendar notes from localStorage:', e);
-      return INITIAL_CALENDAR_NOTES;
+      return [];
     }
   },
 

@@ -333,7 +333,7 @@ export const firebaseDataService = {
   },
 
   // Realtime Calendar Notes Listener
-  subscribeCalendarNotes(callback: (notes: CalendarNote[]) => void) {
+  subscribeCalendarNotes(callback: (notes: CalendarNote[], meta?: { fromCache: boolean }) => void) {
     return onSnapshot(
       collection(db, CALENDAR_NOTES_COL),
       (snapshot) => {
@@ -341,7 +341,7 @@ export const firebaseDataService = {
         snapshot.forEach((docSnap) => {
           notes.push({ id: docSnap.id, ...docSnap.data() } as CalendarNote);
         });
-        callback(notes);
+        callback(notes, { fromCache: snapshot.metadata.fromCache });
       },
       (error) => {
         handleFirestoreError(error, OperationType.LIST, CALENDAR_NOTES_COL);
