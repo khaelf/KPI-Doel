@@ -96,9 +96,9 @@ export const WorkLogView: React.FC<WorkLogViewProps> = ({
     setDeadlineOnly(false);
   };
 
-  // Sort field: supports namaPekerjaan, tanggalAcara, tanggalMulai, tanggalMasuk, status, bidang
-  const [sortField, setSortField] = useState<'namaPekerjaan' | 'tanggalAcara' | 'tanggalMulai' | 'tanggalMasuk' | 'status' | 'bidang'>('namaPekerjaan');
-  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
+  // Sort field: default by newest tanggalMulai (desc), supports namaPekerjaan, tanggalAcara, tanggalMulai, tanggalMasuk, status, bidang
+  const [sortField, setSortField] = useState<'namaPekerjaan' | 'tanggalAcara' | 'tanggalMulai' | 'tanggalMasuk' | 'status' | 'bidang'>('tanggalMulai');
+  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc');
   const [showColumnDropdown, setShowColumnDropdown] = useState(false);
 
   const handleSortToggle = (field: 'namaPekerjaan' | 'tanggalAcara' | 'tanggalMulai' | 'tanggalMasuk' | 'status' | 'bidang') => {
@@ -488,10 +488,10 @@ export const WorkLogView: React.FC<WorkLogViewProps> = ({
               className="bg-transparent text-slate-700 font-semibold focus:outline-none cursor-pointer text-xs"
               title="Pilih kriteria urutan data"
             >
-              <option value="namaPekerjaan-asc">Nama Pekerjaan (A - Z)</option>
-              <option value="namaPekerjaan-desc">Nama Pekerjaan (Z - A)</option>
               <option value="tanggalMulai-desc">Jadwal Mulai (Terbaru)</option>
               <option value="tanggalMulai-asc">Jadwal Mulai (Terlama)</option>
+              <option value="namaPekerjaan-asc">Nama Pekerjaan (A - Z)</option>
+              <option value="namaPekerjaan-desc">Nama Pekerjaan (Z - A)</option>
               <option value="tanggalAcara-asc">Tanggal Acara (Terdekat)</option>
               <option value="status-asc">Status (Belum &gt; Selesai)</option>
               <option value="bidang-asc">Bidang (A - Z)</option>
