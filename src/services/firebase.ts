@@ -154,7 +154,7 @@ export const firebaseDataService = {
   },
 
   // --- Realtime Work Entries Listener ---
-  subscribeWorkEntries(callback: (entries: WorkEntry[]) => void) {
+  subscribeWorkEntries(callback: (entries: WorkEntry[], meta?: { fromCache: boolean }) => void) {
     return onSnapshot(
       collection(db, WORK_ENTRIES_COL),
       (snapshot) => {
@@ -162,7 +162,7 @@ export const firebaseDataService = {
         snapshot.forEach((docSnap) => {
           items.push({ id: docSnap.id, ...docSnap.data() } as WorkEntry);
         });
-        callback(items);
+        callback(items, { fromCache: snapshot.metadata.fromCache });
       },
       (error) => {
         handleFirestoreError(error, OperationType.LIST, WORK_ENTRIES_COL);

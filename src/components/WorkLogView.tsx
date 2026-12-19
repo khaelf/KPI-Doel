@@ -46,7 +46,6 @@ export interface ColumnVisibility {
   bidang: boolean;
   namaPekerjaan: boolean;
   status: boolean;
-  persentase: boolean;
   catatan: boolean;
   aksi: boolean;
 }
@@ -120,7 +119,6 @@ export const WorkLogView: React.FC<WorkLogViewProps> = ({
     bidang: true,
     namaPekerjaan: true,
     status: true,
-    persentase: true,
     catatan: true,
     aksi: true,
   });
@@ -545,7 +543,6 @@ export const WorkLogView: React.FC<WorkLogViewProps> = ({
                   { key: 'bidang', label: 'Bidang' },
                   { key: 'namaPekerjaan', label: 'Nama Pekerjaan' },
                   { key: 'status', label: 'Status' },
-                  { key: 'persentase', label: 'Pencapaian (%)' },
                   { key: 'catatan', label: 'Catatan / Dok' },
                   { key: 'aksi', label: 'Aksi' },
                 ].map((col) => (
@@ -577,7 +574,6 @@ export const WorkLogView: React.FC<WorkLogViewProps> = ({
                       bidang: true,
                       namaPekerjaan: true,
                       status: true,
-                      persentase: true,
                       catatan: true,
                       aksi: true,
                     })
@@ -707,7 +703,6 @@ export const WorkLogView: React.FC<WorkLogViewProps> = ({
                         </div>
                       </th>
                     )}
-                    {visibleColumns.persentase && <th className="py-3 px-3 text-center">Capaian</th>}
                     {visibleColumns.catatan && <th className="py-3 px-3">Catatan / Dok</th>}
                     {visibleColumns.aksi && <th className="py-3 px-3 text-right">Aksi</th>}
                   </tr>
@@ -859,14 +854,6 @@ export const WorkLogView: React.FC<WorkLogViewProps> = ({
                               <option value="Proses">Proses</option>
                               <option value="Selesai">Selesai</option>
                             </select>
-                          </td>
-                        )}
-
-                        {visibleColumns.persentase && (
-                          <td className="py-3.5 px-3 text-center whitespace-nowrap">
-                            <span className="font-mono font-bold text-slate-900 bg-slate-100 px-2 py-1 rounded">
-                              {entry.persentase}%
-                            </span>
                           </td>
                         )}
 
@@ -1052,11 +1039,6 @@ export const WorkLogView: React.FC<WorkLogViewProps> = ({
                       )}
 
                       <div className="flex items-center gap-3 ml-auto">
-                        {visibleColumns.persentase && (
-                          <span className="text-xs font-mono font-bold text-slate-900">
-                            {entry.persentase}%
-                          </span>
-                        )}
                         {visibleColumns.aksi && (
                           <div className="flex items-center gap-1">
                             <button

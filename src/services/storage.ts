@@ -8,6 +8,7 @@ const KPI_INDICATORS_KEY = 'parabek_kpi_indicators_v5';
 const AGENDA_ITEMS_KEY = 'parabek_kpi_agenda_items_v1';
 const CALENDAR_NOTES_KEY = 'parabek_kpi_calendar_notes_v1';
 const DELETED_KPI_KEY = 'parabek_kpi_deleted_indicators_v1';
+const SAMPLE_WORK_ENTRY_IDS = new Set(INITIAL_WORK_ENTRIES.map((item) => item.id));
 
 // Verify firestore connection on load
 testFirestoreConnection();
@@ -91,19 +92,21 @@ export const storageService = {
     return normalizeAndDedupeKpiList(indicators).cleaned;
   },
 
+  isSampleWorkEntry(id: string): boolean {
+    return SAMPLE_WORK_ENTRY_IDS.has(id);
+  },
+
   getWorkEntries(): WorkEntry[] {
     try {
       const data = localStorage.getItem(WORK_ENTRIES_KEY);
       if (!data) {
-        this.saveWorkEntries(INITIAL_WORK_ENTRIES);
-        // Seed initial entries to Firestore
-        INITIAL_WORK_ENTRIES.forEach((item) => firebaseDataService.saveWorkEntry(item));
-        return INITIAL_WORK_ENTRIES;
+        return [];
       }
-      return JSON.parse(data);
+      const parsed: WorkEntry[] = JSON.parse(data);
+      return parsed.filter((item) => !SAMPLE_WORK_ENTRY_IDS.has(item.id));
     } catch (e) {
       console.error('Error loading work entries from localStorage:', e);
-      return INITIAL_WORK_ENTRIES;
+      return [];
     }
   },
 

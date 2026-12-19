@@ -193,22 +193,23 @@ export default function App() {
     setChecklistItems(initialChecklists);
 
     // Realtime Firestore listeners across all devices
-    let isInitialWorkSync = true;
-    const unsubscribeWork = firebaseDataService.subscribeWorkEntries((fsEntries) => {
-      if (fsEntries && fsEntries.length > 0) {
-        setWorkEntries(fsEntries);
-        storageService.saveWorkEntries(fsEntries);
-      } else if (isInitialWorkSync) {
-        // If Firestore is empty on first boot, seed initial entries to Firestore
-        const localEntries = storageService.getWorkEntries();
-        if (localEntries.length > 0) {
-          localEntries.forEach((item) => firebaseDataService.saveWorkEntry(item));
-        }
-      } else {
-        setWorkEntries([]);
-        storageService.saveWorkEntries([]);
+    const unsubscribeWork = firebaseDataService.subscribeWorkEntries((fsEntries, meta) => {
+      if (meta?.fromCache && fsEntries.length === 0) return;
+
+      const sampleEntries = fsEntries.filter((item) => storageService.isSampleWorkEntry(item.id));
+      const userEntries = fsEntries.filter((item) => !storageService.isSampleWorkEntry(item.id));
+
+      if (sampleEntries.length > 0 && !meta?.fromCache) {
+        sampleEntries.forEach((item) => firebaseDataService.deleteWorkEntry(item.id));
       }
-      isInitialWorkSync = false;
+
+      setWorkEntries(userEntries);
+      storageService.saveWorkEntries(userEntries);
+
+      if (sampleEntries.length > 0 && !meta?.fromCache && isKpiSyncedRef.current) {
+        const syncedIndicators = storageService.recalculateKpiRealisasi(userEntries);
+        setKpiIndicators(syncedIndicators);
+      }
     });
 
     let isInitialKpiSync = true;
