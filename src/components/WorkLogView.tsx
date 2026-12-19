@@ -96,17 +96,17 @@ export const WorkLogView: React.FC<WorkLogViewProps> = ({
     setDeadlineOnly(false);
   };
 
-  // Sort field: supports tanggalAcara, tanggalMulai, tanggalMasuk, status
-  const [sortField, setSortField] = useState<'tanggalAcara' | 'tanggalMulai' | 'tanggalMasuk' | 'status'>('tanggalMulai');
-  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc');
+  // Sort field: supports namaPekerjaan, tanggalAcara, tanggalMulai, tanggalMasuk, status, bidang
+  const [sortField, setSortField] = useState<'namaPekerjaan' | 'tanggalAcara' | 'tanggalMulai' | 'tanggalMasuk' | 'status' | 'bidang'>('namaPekerjaan');
+  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
   const [showColumnDropdown, setShowColumnDropdown] = useState(false);
 
-  const handleSortToggle = (field: 'tanggalAcara' | 'tanggalMulai' | 'tanggalMasuk' | 'status') => {
+  const handleSortToggle = (field: 'namaPekerjaan' | 'tanggalAcara' | 'tanggalMulai' | 'tanggalMasuk' | 'status' | 'bidang') => {
     if (sortField === field) {
       setSortDirection((prev) => (prev === 'asc' ? 'desc' : 'asc'));
     } else {
       setSortField(field);
-      setSortDirection('desc');
+      setSortDirection(field === 'namaPekerjaan' || field === 'bidang' ? 'asc' : 'desc');
     }
   };
 
@@ -158,20 +158,43 @@ export const WorkLogView: React.FC<WorkLogViewProps> = ({
     return isMonthMatch && isDeptMatch && isStatusMatch && isKpiMatch && isSearchMatch && isDeadlineMatch;
   });
 
-  // Sorted list by selected sort field & direction (Supports sorting by Tanggal Acara)
+  // Sorted list by selected sort field & direction (with secondary alphabetical sort by namaPekerjaan)
   const sortedList = [...filteredList].sort((a, b) => {
-    if (sortField === 'tanggalAcara') {
+    const compareName = () => {
+      const nameA = (a.namaPekerjaan || '').trim();
+      const nameB = (b.namaPekerjaan || '').trim();
+      return nameA.localeCompare(nameB, 'id', { sensitivity: 'base', numeric: true });
+    };
+
+    if (sortField === 'namaPekerjaan') {
+      const cmp = compareName();
+      if (cmp !== 0) {
+        return sortDirection === 'asc' ? cmp : -cmp;
+      }
+      const dateA = new Date(a.tanggalMulai || a.tanggalMasuk || a.tanggal || '').getTime() || 0;
+      const dateB = new Date(b.tanggalMulai || b.tanggalMasuk || b.tanggal || '').getTime() || 0;
+      return dateB - dateA;
+    } else if (sortField === 'tanggalAcara') {
       const dateA = a.tanggalAcara ? new Date(a.tanggalAcara).getTime() : 0;
       const dateB = b.tanggalAcara ? new Date(b.tanggalAcara).getTime() : 0;
-      return sortDirection === 'desc' ? dateB - dateA : dateA - dateB;
+      if (dateA !== dateB) {
+        return sortDirection === 'desc' ? dateB - dateA : dateA - dateB;
+      }
+      return compareName();
     } else if (sortField === 'tanggalMulai') {
-      const dateA = new Date(a.tanggalMulai || a.tanggalMasuk || a.tanggal || '').getTime();
-      const dateB = new Date(b.tanggalMulai || b.tanggalMasuk || b.tanggal || '').getTime();
-      return sortDirection === 'desc' ? dateB - dateA : dateA - dateB;
+      const dateA = new Date(a.tanggalMulai || a.tanggalMasuk || a.tanggal || '').getTime() || 0;
+      const dateB = new Date(b.tanggalMulai || b.tanggalMasuk || b.tanggal || '').getTime() || 0;
+      if (dateA !== dateB) {
+        return sortDirection === 'desc' ? dateB - dateA : dateA - dateB;
+      }
+      return compareName();
     } else if (sortField === 'tanggalMasuk') {
-      const dateA = new Date(a.tanggalMasuk || a.tanggal || '').getTime();
-      const dateB = new Date(b.tanggalMasuk || b.tanggal || '').getTime();
-      return sortDirection === 'desc' ? dateB - dateA : dateA - dateB;
+      const dateA = new Date(a.tanggalMasuk || a.tanggal || '').getTime() || 0;
+      const dateB = new Date(b.tanggalMasuk || b.tanggal || '').getTime() || 0;
+      if (dateA !== dateB) {
+        return sortDirection === 'desc' ? dateB - dateA : dateA - dateB;
+      }
+      return compareName();
     } else if (sortField === 'status') {
       const statusPriority: Record<TaskStatus, number> = {
         'Belum dikerjakan': 1,
@@ -180,9 +203,19 @@ export const WorkLogView: React.FC<WorkLogViewProps> = ({
       };
       const prioA = statusPriority[a.status] || 0;
       const prioB = statusPriority[b.status] || 0;
-      return sortDirection === 'desc' ? prioB - prioA : prioA - prioB;
+      if (prioA !== prioB) {
+        return sortDirection === 'desc' ? prioB - prioA : prioA - prioB;
+      }
+      return compareName();
+    } else if (sortField === 'bidang') {
+      const bA = (a.bidang || '').toLowerCase();
+      const bB = (b.bidang || '').toLowerCase();
+      if (bA !== bB) {
+        return sortDirection === 'asc' ? bA.localeCompare(bB, 'id') : bB.localeCompare(bA, 'id');
+      }
+      return compareName();
     }
-    return 0;
+    return compareName();
   });
 
   // Summary counts for current month & department selection (scoped to kpiFilter when active)
@@ -439,6 +472,32 @@ export const WorkLogView: React.FC<WorkLogViewProps> = ({
             </div>
           )}
 
+          {/* Quick Sort Dropdown */}
+          <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200/90 px-2.5 py-1.5 rounded-xl text-xs shrink-0">
+            <ArrowUpDown className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+            <span className="text-slate-500 font-medium hidden sm:inline">Urutan:</span>
+            <select
+              value={`${sortField}-${sortDirection}`}
+              onChange={(e) => {
+                const parts = e.target.value.split('-');
+                const field = parts[0] as 'namaPekerjaan' | 'tanggalAcara' | 'tanggalMulai' | 'tanggalMasuk' | 'status' | 'bidang';
+                const dir = parts[1] as 'asc' | 'desc';
+                setSortField(field);
+                setSortDirection(dir);
+              }}
+              className="bg-transparent text-slate-700 font-semibold focus:outline-none cursor-pointer text-xs"
+              title="Pilih kriteria urutan data"
+            >
+              <option value="namaPekerjaan-asc">Nama Pekerjaan (A - Z)</option>
+              <option value="namaPekerjaan-desc">Nama Pekerjaan (Z - A)</option>
+              <option value="tanggalMulai-desc">Jadwal Mulai (Terbaru)</option>
+              <option value="tanggalMulai-asc">Jadwal Mulai (Terlama)</option>
+              <option value="tanggalAcara-asc">Tanggal Acara (Terdekat)</option>
+              <option value="status-asc">Status (Belum &gt; Selesai)</option>
+              <option value="bidang-asc">Bidang (A - Z)</option>
+            </select>
+          </div>
+
           {/* Kolom Selector Button on Desktop */}
           <div className="relative shrink-0 hidden md:block">
             <button
@@ -607,8 +666,35 @@ export const WorkLogView: React.FC<WorkLogViewProps> = ({
                     )}
                     {visibleColumns.tanggalSelesai && <th className="py-3 px-3">Tanggal Selesai</th>}
                     {visibleColumns.jumlahRevisi && <th className="py-3 px-2 text-center">Revisi</th>}
-                    {visibleColumns.bidang && <th className="py-3 px-3">Bidang</th>}
-                    {visibleColumns.namaPekerjaan && <th className="py-3 px-4">Nama Pekerjaan</th>}
+                    {visibleColumns.bidang && (
+                      <th
+                        onClick={() => handleSortToggle('bidang')}
+                        className="py-3 px-3 cursor-pointer hover:bg-slate-100/80 transition-colors select-none group"
+                        title="Klik untuk mengurutkan Bidang"
+                      >
+                        <div className="flex items-center gap-1">
+                          <span>Bidang</span>
+                          <ArrowUpDown className={`w-3 h-3 ${sortField === 'bidang' ? 'text-emerald-700 font-bold' : 'text-slate-400 group-hover:text-emerald-700'}`} />
+                        </div>
+                      </th>
+                    )}
+                    {visibleColumns.namaPekerjaan && (
+                      <th
+                        onClick={() => handleSortToggle('namaPekerjaan')}
+                        className="py-3 px-4 cursor-pointer hover:bg-slate-100/80 transition-colors select-none group"
+                        title="Klik untuk mengurutkan Nama Pekerjaan (A-Z / Z-A)"
+                      >
+                        <div className="flex items-center gap-1.5">
+                          <span>Nama Pekerjaan</span>
+                          <ArrowUpDown className={`w-3.5 h-3.5 ${sortField === 'namaPekerjaan' ? 'text-emerald-700 font-bold' : 'text-slate-400 group-hover:text-emerald-700'}`} />
+                          {sortField === 'namaPekerjaan' && (
+                            <span className="text-[10px] bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded font-mono font-bold">
+                              {sortDirection === 'asc' ? 'A-Z' : 'Z-A'}
+                            </span>
+                          )}
+                        </div>
+                      </th>
+                    )}
                     {visibleColumns.status && (
                       <th
                         onClick={() => handleSortToggle('status')}
