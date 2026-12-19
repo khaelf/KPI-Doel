@@ -333,26 +333,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     });
   });
 
-  // Map agendas by date, expanding multi-day agendas across all dates
-  const agendasByDate = new Map<string, AgendaItem[]>();
-  agendaItems.forEach((ag) => {
-    if (!ag.tanggal) return;
-    const isDeptMatch =
-      selectedDepartment === 'Semua' ||
-      ag.bidang === 'Semua' ||
-      ag.bidang === selectedDepartment;
-    if (!isDeptMatch) return;
-
-    const dates = getDateRangeStrings(ag.tanggal, ag.tanggalSelesaiAgenda);
-    dates.forEach((dStr) => {
-      const list = agendasByDate.get(dStr) || [];
-      list.push(ag);
-      agendasByDate.set(dStr, list);
-    });
-  });
-
-
-
   // Selected Date items
   const selectedDateNotes = (notesByDate.get(selectedDate) || []).sort(
     (a, b) => {
@@ -362,7 +342,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
       return (a.waktu || '').localeCompare(b.waktu || '');
     }
   );
-  const selectedDateAgendas = agendasByDate.get(selectedDate) || [];
 
 
   // Summary counts
@@ -686,10 +665,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                 const hijriParts = getHijriDateParts(dateStr, hijriOffset);
 
                 const dayNotes = notesByDate.get(dateStr) || [];
-                const dayAgendas = agendasByDate.get(dateStr) || [];
-
-                const totalItemsCount =
-                  dayNotes.length + dayAgendas.length;
+                const totalItemsCount = dayNotes.length;
 
                 return (
                   <div
@@ -734,13 +710,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
 
                       {/* Small Dots summary for mobile / compact preview */}
                       <div className="flex items-center gap-0.5">
-
-                        {dayAgendas.length > 0 && (
-                          <span
-                            className="w-1.5 h-1.5 rounded-full bg-blue-500"
-                            title={`${dayAgendas.length} Agenda kegiatan hari ini`}
-                          />
-                        )}
                         {dayNotes.length > 0 && (
                           <span
                             className="w-1.5 h-1.5 rounded-full bg-emerald-500"
@@ -778,23 +747,10 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                         );
                       })}
 
-                      {/* Agenda event snippet */}
-                      {dayAgendas.slice(0, 1).map((ag) => (
-                        <div
-                          key={ag.id}
-                          className="text-[9px] sm:text-[10px] truncate px-1.5 py-0.5 rounded bg-blue-50 text-blue-800 border border-blue-200 font-medium hidden sm:block"
-                          title={`Agenda: ${ag.judul}`}
-                        >
-                          📅 {ag.judul}
-                        </div>
-                      ))}
-
-
-
                       {/* Counter if more items */}
-                      {totalItemsCount > 3 && (
+                      {totalItemsCount > 2 && (
                         <span className="text-[9px] text-slate-400 font-medium pl-1 hidden sm:inline">
-                          +{totalItemsCount - 3} lainnya
+                          +{totalItemsCount - 2} lainnya
                         </span>
                       )}
                     </div>
@@ -986,49 +942,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                 </div>
               )}
             </div>
-
-            {/* Section: Agenda on this Day (if any) */}
-            {selectedDateAgendas.length > 0 && (
-              <div className="space-y-2 pt-3 border-t border-slate-100">
-                <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                  <CalendarDays className="w-3.5 h-3.5 text-blue-700" />
-                  <span>Agenda Kegiatan ({selectedDateAgendas.length})</span>
-                </span>
-                <div className="space-y-2">
-                  {selectedDateAgendas.map((ag) => (
-                    <div
-                      key={ag.id}
-                      className="p-2.5 bg-blue-50/70 border border-blue-200 rounded-xl text-xs space-y-1"
-                    >
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="font-bold text-blue-900 leading-snug">
-                          {ag.judul}
-                        </span>
-                        <span className="text-[10px] px-1.5 py-0.2 rounded font-bold bg-blue-200 text-blue-900 shrink-0">
-                          {ag.status}
-                        </span>
-                      </div>
-                      <div className="text-[11px] text-blue-700 flex flex-wrap items-center gap-x-3 gap-y-0.5">
-                        {ag.waktuMulai && (
-                          <span className="flex items-center gap-1">
-                            <Clock className="w-3 h-3" />
-                            <span>{ag.waktuMulai} - {ag.waktuSelesai || 'Selesai'}</span>
-                          </span>
-                        )}
-                        {ag.lokasi && (
-                          <span className="flex items-center gap-1">
-                            <MapPin className="w-3 h-3 text-rose-500" />
-                            <span>{ag.lokasi}</span>
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-
           </div>
         </div>
       ) : (
